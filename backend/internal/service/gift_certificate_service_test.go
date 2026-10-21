@@ -95,6 +95,51 @@ func TestGiftCertificateService_Create(t *testing.T) {
 		assert.Equal(t, wantPrefix+"02", second.Number)
 	})
 
+	t.Run("defaults the issue date to today", func(t *testing.T) {
+		repo := newFakeGiftCertificateRepository()
+		svc := service.NewGiftCertificateService(repo)
+
+		created, err := svc.Create(context.Background(), model.GiftCertificate{
+			Kind:      model.GiftCertificateKindAnyMasterclass,
+			Recipient: "Кто-то",
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, time.Now().Format(time.DateOnly), created.IssuedAt.Format(time.DateOnly))
+	})
+
+	t.Run("a future issue date is printed but doesn't change the number", func(t *testing.T) {
+		repo := newFakeGiftCertificateRepository()
+		svc := service.NewGiftCertificateService(repo)
+		future := time.Now().AddDate(0, 2, 0)
+
+		created, err := svc.Create(context.Background(), model.GiftCertificate{
+			Kind:      model.GiftCertificateKindAnyMasterclass,
+			Recipient: "Кто-то",
+			IssuedAt:  future,
+		})
+
+		require.NoError(t, err)
+		assert.Equal(t, future.Format(time.DateOnly), created.IssuedAt.Format(time.DateOnly))
+		assert.Equal(t, "#"+time.Now().Format("020106")+"01", created.Number)
+	})
+
+	t.Run("rejects an issue date too far in the future or past", func(t *testing.T) {
+		repo := newFakeGiftCertificateRepository()
+		svc := service.NewGiftCertificateService(repo)
+
+		for _, issuedAt := range []time.Time{time.Now().AddDate(2, 0, 0), time.Now().AddDate(0, -3, 0)} {
+			_, err := svc.Create(context.Background(), model.GiftCertificate{
+				Kind:      model.GiftCertificateKindAnyMasterclass,
+				Recipient: "Кто-то",
+				IssuedAt:  issuedAt,
+			})
+			require.Error(t, err)
+			assert.ErrorIs(t, err, service.ErrValidation)
+		}
+		assert.Empty(t, repo.items)
+	})
+
 	t.Run("rejects an invalid kind", func(t *testing.T) {
 		repo := newFakeGiftCertificateRepository()
 		svc := service.NewGiftCertificateService(repo)

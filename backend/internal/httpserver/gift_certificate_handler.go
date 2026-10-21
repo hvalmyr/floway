@@ -38,6 +38,9 @@ type giftCertificateRequest struct {
 	Kind      model.GiftCertificateKind `json:"kind"`
 	Value     string                    `json:"value"`
 	Recipient string                    `json:"recipient"`
+	// IssuedAt is an optional "YYYY-MM-DD" date to print on the certificate;
+	// empty means today.
+	IssuedAt string `json:"issuedAt"`
 }
 
 func (h *giftCertificateHandler) list(w http.ResponseWriter, r *http.Request) {
@@ -56,10 +59,21 @@ func (h *giftCertificateHandler) create(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	var issuedAt time.Time
+	if req.IssuedAt != "" {
+		parsed, err := time.Parse(time.DateOnly, req.IssuedAt)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		issuedAt = parsed
+	}
+
 	item, err := h.svc.Create(r.Context(), model.GiftCertificate{
 		Kind:      req.Kind,
 		Value:     req.Value,
 		Recipient: req.Recipient,
+		IssuedAt:  issuedAt,
 	})
 	if err != nil {
 		writeServiceError(w, r, err)

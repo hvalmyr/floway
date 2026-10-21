@@ -459,8 +459,10 @@ const (
 
 // GiftCertificate is one issued gift-certificate PDF, tracked so the admin
 // panel can list what's been given out and re-download any of them. Number
-// is auto-generated as #DDMMYYNN (issue date + a 2-digit same-day sequence)
-// by GiftCertificateService.Create — never client-supplied. Immutable once
+// is auto-generated as #DDMMYYNN (creation date + a 2-digit same-day
+// sequence) by GiftCertificateService.Create — never client-supplied.
+// IssuedAt is the date printed on the certificate, admin-picked (defaults to
+// today) and so may differ from the date in Number. Immutable once
 // issued — create and delete only, no update route.
 type GiftCertificate struct {
 	ID        int64               `db:"id" json:"id"`

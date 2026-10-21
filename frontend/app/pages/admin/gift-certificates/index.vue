@@ -35,6 +35,16 @@ function pdfUrl(id: number) {
 const kind = ref<GiftCertificateKind>("amount");
 const value = ref("");
 const recipient = ref("");
+// "" means today — the backend fills it in. Bounds mirror the service's
+// issueDateMaxPastDays/issueDateMaxFutureDays.
+const issuedAt = ref("");
+function isoDateOffset(days: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const issuedAtMin = isoDateOffset(-30);
+const issuedAtMax = isoDateOffset(365);
 const saving = ref(false);
 const formError = ref("");
 
@@ -50,9 +60,11 @@ async function onSubmit() {
       kind: kind.value,
       value: kind.value === "any_masterclass" ? "" : value.value,
       recipient: recipient.value,
+      issuedAt: issuedAt.value,
     });
     value.value = "";
     recipient.value = "";
+    issuedAt.value = "";
   } catch {
     formError.value = "Не удалось создать сертификат. Проверьте поля и попробуйте снова.";
   } finally {
@@ -77,8 +89,9 @@ function formatDate(iso: string) {
     >
     <h1 class="mt-2 text-2xl font-semibold">Подарочные сертификаты</h1>
     <p class="mt-2 text-sm text-[var(--color-text-muted)]">
-      Выпустите сертификат — номер и дата проставятся автоматически, PDF в дизайне школы можно сразу
-      скачать и отправить получателю.
+      Выпустите сертификат — номер проставится автоматически, дата выдачи по умолчанию сегодняшняя
+      (можно выбрать другую, например день вручения). PDF в дизайне школы можно сразу скачать и
+      отправить получателю.
     </p>
 
     <form
@@ -105,6 +118,14 @@ function formatDate(iso: string) {
           placeholder="Васильевой Василисе Васильевне"
           required
           class="flex-1 rounded border border-gray-300 px-3 py-2"
+        />
+        <input
+          v-model="issuedAt"
+          type="date"
+          :min="issuedAtMin"
+          :max="issuedAtMax"
+          title="Дата выдачи (пусто — сегодня)"
+          class="rounded border border-gray-300 px-3 py-2 sm:w-44"
         />
       </div>
       <div>
