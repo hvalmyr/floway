@@ -46,6 +46,7 @@ const leftLinks = [
   { to: "/masterclasses", label: "Мастер-классы" },
 ];
 const rightLinks = [
+  { to: "/sertifikaty", label: "Подарить" },
   { to: "/blog", label: "Блог" },
   { to: "/contacts", label: "Контакты" },
 ];
@@ -89,7 +90,7 @@ function isActive(to: string) {
       </NuxtLink>
 
       <nav
-        class="hidden items-center gap-32 lg:flex lg:justify-self-end"
+        class="hidden items-center gap-4 lg:flex lg:justify-self-end xl:gap-8 2xl:gap-12"
         aria-label="Дополнительная навигация"
       >
         <NuxtLink

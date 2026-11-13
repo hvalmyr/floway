@@ -49,6 +49,18 @@ func (f *fakeGiftCertificateRepository) Create(ctx context.Context, item model.G
 	return item, nil
 }
 
+func (f *fakeGiftCertificateRepository) UpdateSettings(ctx context.Context, id int64, status model.GiftCertificateStatus, fontScale int) (model.GiftCertificate, error) {
+	for i, item := range f.items {
+		if item.ID == id {
+			item.Status = status
+			item.FontScale = fontScale
+			f.items[i] = item
+			return item, nil
+		}
+	}
+	return model.GiftCertificate{}, errors.New("not found")
+}
+
 func (f *fakeGiftCertificateRepository) Delete(ctx context.Context, id int64) error {
 	for i, existing := range f.items {
 		if existing.ID == id {

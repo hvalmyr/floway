@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"floway-backend/internal/model"
@@ -13,6 +14,7 @@ type GiftCertificateRepository interface {
 	List(ctx context.Context) ([]model.GiftCertificate, error)
 	Get(ctx context.Context, id int64) (model.GiftCertificate, error)
 	Create(ctx context.Context, item model.GiftCertificate) (model.GiftCertificate, error)
+	UpdateSettings(ctx context.Context, id int64, status model.GiftCertificateStatus, fontScale int) (model.GiftCertificate, error)
 	Delete(ctx context.Context, id int64) error
 	CountIssuedOn(ctx context.Context, datePrefix string) (int, error)
 }
@@ -63,6 +65,41 @@ func (s *GiftCertificateService) Get(ctx context.Context, id int64) (model.GiftC
 // ever did collide, the UNIQUE index on number turns it into a request
 // error instead of silent data corruption.
 func (s *GiftCertificateService) Create(ctx context.Context, item model.GiftCertificate) (model.GiftCertificate, error) {
+	now := time.Now()
+	item, err := prepareGiftCertificate(item, now)
+	if err != nil {
+		return model.GiftCertificate{}, err
+	}
+
+	datePrefix := now.Format("020106") // DDMMYY
+	count, err := s.repo.CountIssuedOn(ctx, datePrefix)
+	if err != nil {
+		return model.GiftCertificate{}, err
+	}
+	item.Number = fmt.Sprintf("#%s%02d", datePrefix, count+1)
+
+	return s.repo.Create(ctx, item)
+}
+
+// Preview validates the same input as Create without allocating a number.
+func (s *GiftCertificateService) Preview(item model.GiftCertificate) (model.GiftCertificate, error) {
+	item.Number = ""
+	return prepareGiftCertificate(item, time.Now())
+}
+
+func prepareGiftCertificate(item model.GiftCertificate, now time.Time) (model.GiftCertificate, error) {
+	item.Recipient = strings.TrimSpace(item.Recipient)
+	item.Value = strings.TrimSpace(item.Value)
+	if item.Status == "" {
+		item.Status = model.GiftCertificateUnpaid
+	}
+	if item.FontScale == 0 {
+		item.FontScale = 100
+	}
+	if err := validateGiftCertificateSettings(item.Status, item.FontScale); err != nil {
+		return model.GiftCertificate{}, err
+	}
+
 	if !validGiftCertificateKinds[item.Kind] {
 		return model.GiftCertificate{}, errors.Join(ErrValidation, errors.New("invalid kind"))
 	}
@@ -73,7 +110,6 @@ func (s *GiftCertificateService) Create(ctx context.Context, item model.GiftCert
 		return model.GiftCertificate{}, errors.Join(ErrValidation, errors.New("recipient is required"))
 	}
 
-	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	if item.IssuedAt.IsZero() {
 		item.IssuedAt = today
@@ -85,14 +121,26 @@ func (s *GiftCertificateService) Create(ctx context.Context, item model.GiftCert
 		item.IssuedAt = issued
 	}
 
-	datePrefix := now.Format("020106") // DDMMYY
-	count, err := s.repo.CountIssuedOn(ctx, datePrefix)
-	if err != nil {
+	return item, nil
+}
+
+func validateGiftCertificateSettings(status model.GiftCertificateStatus, fontScale int) error {
+	switch status {
+	case model.GiftCertificateUnpaid, model.GiftCertificatePaid, model.GiftCertificateCompleted:
+	default:
+		return errors.Join(ErrValidation, errors.New("invalid certificate status"))
+	}
+	if fontScale < 70 || fontScale > 100 {
+		return errors.Join(ErrValidation, errors.New("font scale must be between 70 and 100"))
+	}
+	return nil
+}
+
+func (s *GiftCertificateService) UpdateSettings(ctx context.Context, id int64, status model.GiftCertificateStatus, fontScale int) (model.GiftCertificate, error) {
+	if err := validateGiftCertificateSettings(status, fontScale); err != nil {
 		return model.GiftCertificate{}, err
 	}
-	item.Number = fmt.Sprintf("#%s%02d", datePrefix, count+1)
-
-	return s.repo.Create(ctx, item)
+	return s.repo.UpdateSettings(ctx, id, status, fontScale)
 }
 
 func (s *GiftCertificateService) Delete(ctx context.Context, id int64) error {

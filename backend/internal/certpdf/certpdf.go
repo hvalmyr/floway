@@ -150,7 +150,11 @@ func fontMetrics(pdf *fpdf.Fpdf, family string, size float64) (ascent, descent f
 // dateLabel is the already-formatted Russian issue date (e.g. "1 сентября
 // 2026") — formatting the month name is calendar/locale logic that belongs
 // to the caller, not this rendering package.
-func Render(cert model.GiftCertificate, dateLabel string) ([]byte, error) {
+func Render(cert model.GiftCertificate, dateLabel string, preview bool) ([]byte, error) {
+	scale := 1.0
+	if cert.FontScale > 0 {
+		scale = float64(cert.FontScale) / 100
+	}
 	pdf := fpdf.NewCustom(&fpdf.InitType{
 		UnitStr: "pt",
 		Size:    fpdf.SizeType{Wd: pt(pageWidth), Ht: pt(pageHeight)},
@@ -172,26 +176,30 @@ func Render(cert model.GiftCertificate, dateLabel string) ([]byte, error) {
 	fl := &flow{pdf: pdf}
 
 	fl.advance(topMargin)
-	headingBaseline := fl.place(fontDisplay, headingFontSize)
-	drawRightAligned(pdf, fontDisplay, marginRight, headingBaseline, headingFontSize, "школа фловей")
+	headingSize := headingFontSize * scale
+	headingBaseline := fl.place(fontDisplay, headingSize)
+	drawRightAligned(pdf, fontDisplay, marginRight, headingBaseline, headingSize, "школа фловей")
 
 	// "подарочный" and "сертификат" each scale to fill the full text
 	// width (margin to margin) at their own font size, not a shared fixed
 	// size — matching the reference design's edge-to-edge title treatment.
 	fl.advance(headingToTitleGap)
-	title1Size := fitFontSizeToWidth(pdf, fontDisplay, "подарочный", textWidth)
+	title1Size := fitFontSizeToWidth(pdf, fontDisplay, "подарочный", textWidth) * scale
 	title1Baseline := fl.place(fontDisplay, title1Size)
 	drawText(pdf, fontDisplay, marginLeft, title1Baseline, title1Size, "подарочный")
 
 	fl.advance(titleLineGap)
-	title2Size := fitFontSizeToWidth(pdf, fontDisplay, "сертификат", textWidth)
+	title2Size := fitFontSizeToWidth(pdf, fontDisplay, "сертификат", textWidth) * scale
 	title2Baseline := fl.place(fontDisplay, title2Size)
 	drawText(pdf, fontDisplay, marginLeft, title2Baseline, title2Size, "сертификат")
 
 	fl.advance(titleToNumberGap)
-	numberDateBaseline := fl.place(fontBody, numberDateFontSize)
-	drawText(pdf, fontBody, marginLeft, numberDateBaseline, numberDateFontSize, cert.Number)
-	drawRightAligned(pdf, fontBody, marginRight, numberDateBaseline, numberDateFontSize, dateLabel)
+	numberDateSize := numberDateFontSize * scale
+	numberDateBaseline := fl.place(fontBody, numberDateSize)
+	if !preview {
+		drawText(pdf, fontBody, marginLeft, numberDateBaseline, numberDateSize, cert.Number)
+	}
+	drawRightAligned(pdf, fontBody, marginRight, numberDateBaseline, numberDateSize, dateLabel)
 
 	// The recipient/QR/contact-row cluster is anchored to the *bottom* of
 	// the page, working upward at fixed gaps from a link-row baseline that
@@ -200,11 +208,11 @@ func Render(cert model.GiftCertificate, dateLabel string) ([]byte, error) {
 	// never depends on how tall the purpose block above it ends up: the
 	// purpose block is the one thing that shrinks (see drawPurpose) to fit
 	// whatever space is left above it.
-	recipientSize := fitFontSizeToWidth(pdf, fontBody, cert.Recipient, textWidth)
+	recipientSize := fitFontSizeToWidth(pdf, fontBody, cert.Recipient, textWidth) * scale
 	rAscent, rDescent := fontMetrics(pdf, fontBody, recipientSize)
 
 	colWidth := (textWidth - 2*columnGutter) / 3
-	linkSize := fitFontSizeToWidth(pdf, fontBody, telegramContact, colWidth*linkFontSizeInset)
+	linkSize := fitFontSizeToWidth(pdf, fontBody, telegramContact, colWidth*linkFontSizeInset) * scale
 	lAscent, lDescent := fontMetrics(pdf, fontBody, linkSize)
 
 	linkBaseline := pageHeight - bottomMargin - lDescent
@@ -214,7 +222,7 @@ func Render(cert model.GiftCertificate, dateLabel string) ([]byte, error) {
 
 	fl.advance(numberToPurposeGap)
 	purposeValue := purposeValueText(cert.Kind, cert.Value)
-	drawPurpose(fl, pdf, cert.Kind, purposeValue, recipientTop-purposeToRecipient)
+	drawPurpose(fl, pdf, cert.Kind, purposeValue, recipientTop-purposeToRecipient, scale)
 
 	drawText(pdf, fontBody, marginLeft, recipientBaseline, recipientSize, cert.Recipient)
 
@@ -227,6 +235,18 @@ func Render(cert model.GiftCertificate, dateLabel string) ([]byte, error) {
 	drawText(pdf, fontBody, col1X, linkBaseline, linkSize, telegramContact)
 	drawText(pdf, fontBody, col2X, linkBaseline, linkSize, websiteContact)
 	drawRightAligned(pdf, fontBody, marginRight, linkBaseline, linkSize, phoneContact)
+
+	if preview {
+		const watermark = "ПРЕВЬЮ"
+		size := fitFontSizeToWidth(pdf, fontBody, watermark, textWidth)
+		pdf.SetTextColor(inkR, inkG, inkB)
+		pdf.SetAlpha(0.35, "Normal")
+		pdf.TransformBegin()
+		pdf.TransformRotate(35, pt(pageWidth/2), pt(pageHeight/2))
+		drawText(pdf, fontBody, (pageWidth-textWidth)/2, pageHeight/2, size, watermark)
+		pdf.TransformEnd()
+		pdf.SetAlpha(1, "Normal")
+	}
 
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {
@@ -277,12 +297,12 @@ func fitFontSizeToWidth(pdf *fpdf.Fpdf, family, text string, targetWidth float64
 // (bottom-anchored) top edge minus purposeToRecipient — everything below
 // the purpose block has an unchanging position regardless of certificate
 // content, so this is the one element that absorbs the variability.
-func drawPurpose(fl *flow, pdf *fpdf.Fpdf, kind model.GiftCertificateKind, value string, maxBottom float64) {
+func drawPurpose(fl *flow, pdf *fpdf.Fpdf, kind model.GiftCertificateKind, value string, maxBottom, scale float64) {
 	label := kindPurposeLabel[kind]
 
 	var lines []string
 	var ascent, descent float64
-	for size := purposeMaxFontSize; ; size -= 4 {
+	for size := purposeMaxFontSize * scale; ; size -= 4 * scale {
 		pdf.SetFont(fontDisplay, "", pt(size))
 		ascent, descent = fontMetrics(pdf, fontDisplay, size)
 
@@ -298,7 +318,7 @@ func drawPurpose(fl *flow, pdf *fpdf.Fpdf, kind model.GiftCertificateKind, value
 
 		lineHeight := ascent + descent
 		purposeHeight := float64(len(lines)) * lineHeight
-		if fl.y+purposeHeight <= maxBottom || size <= purposeMinFontSize {
+		if fl.y+purposeHeight <= maxBottom || size <= purposeMinFontSize*scale {
 			break
 		}
 	}

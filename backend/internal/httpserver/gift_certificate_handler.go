@@ -30,6 +30,8 @@ func (h *giftCertificateHandler) routes(r chi.Router) {
 	r.Use(h.admin)
 	r.Get("/", h.list)
 	r.Post("/", h.create)
+	r.Post("/preview", h.preview)
+	r.Put("/{id}", h.updateSettings)
 	r.Delete("/{id}", h.delete)
 	r.Get("/{id}/pdf", h.pdf)
 }
@@ -40,7 +42,9 @@ type giftCertificateRequest struct {
 	Recipient string                    `json:"recipient"`
 	// IssuedAt is an optional "YYYY-MM-DD" date to print on the certificate;
 	// empty means today.
-	IssuedAt string `json:"issuedAt"`
+	IssuedAt  string                      `json:"issuedAt"`
+	Status    model.GiftCertificateStatus `json:"status"`
+	FontScale int                         `json:"fontScale"`
 }
 
 func (h *giftCertificateHandler) list(w http.ResponseWriter, r *http.Request) {
@@ -52,34 +56,79 @@ func (h *giftCertificateHandler) list(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, items)
 }
 
-func (h *giftCertificateHandler) create(w http.ResponseWriter, r *http.Request) {
+func decodeGiftCertificate(r *http.Request) (model.GiftCertificate, error) {
 	var req giftCertificateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, err)
-		return
+		return model.GiftCertificate{}, err
 	}
 
 	var issuedAt time.Time
 	if req.IssuedAt != "" {
 		parsed, err := time.Parse(time.DateOnly, req.IssuedAt)
 		if err != nil {
-			writeError(w, http.StatusBadRequest, err)
-			return
+			return model.GiftCertificate{}, err
 		}
 		issuedAt = parsed
 	}
 
-	item, err := h.svc.Create(r.Context(), model.GiftCertificate{
+	return model.GiftCertificate{
 		Kind:      req.Kind,
 		Value:     req.Value,
 		Recipient: req.Recipient,
 		IssuedAt:  issuedAt,
-	})
+		Status:    req.Status,
+		FontScale: req.FontScale,
+	}, nil
+}
+
+func (h *giftCertificateHandler) create(w http.ResponseWriter, r *http.Request) {
+	input, err := decodeGiftCertificate(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	item, err := h.svc.Create(r.Context(), input)
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, item)
+}
+
+func (h *giftCertificateHandler) preview(w http.ResponseWriter, r *http.Request) {
+	input, err := decodeGiftCertificate(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	cert, err := h.svc.Preview(input)
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+	writeCertificatePDF(w, r, cert, true)
+}
+
+func (h *giftCertificateHandler) updateSettings(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	var req struct {
+		Status    model.GiftCertificateStatus `json:"status"`
+		FontScale int                         `json:"fontScale"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	item, err := h.svc.UpdateSettings(r.Context(), id, req.Status, req.FontScale)
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, item)
 }
 
 func (h *giftCertificateHandler) delete(w http.ResponseWriter, r *http.Request) {
@@ -119,14 +168,23 @@ func (h *giftCertificateHandler) pdf(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	data, err := certpdf.Render(cert, formatRussianDate(cert.IssuedAt))
+	writeCertificatePDF(w, r, cert, r.URL.Query().Get("preview") == "1")
+}
+
+func writeCertificatePDF(w http.ResponseWriter, r *http.Request, cert model.GiftCertificate, preview bool) {
+	data, err := certpdf.Render(cert, formatRussianDate(cert.IssuedAt), preview)
 	if err != nil {
 		writeInternalError(w, r, err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "application/pdf")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="certificate-%s.pdf"`, cert.Number))
+	filename := fmt.Sprintf("certificate-%s.pdf", cert.Number)
+	if preview {
+		filename = "certificate-preview.pdf"
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	_, _ = w.Write(data)
 }

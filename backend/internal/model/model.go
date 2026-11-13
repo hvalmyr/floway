@@ -457,21 +457,30 @@ const (
 	GiftCertificateKindAnyMasterclass GiftCertificateKind = "any_masterclass"
 )
 
+type GiftCertificateStatus string
+
+const (
+	GiftCertificateUnpaid    GiftCertificateStatus = "unpaid"
+	GiftCertificatePaid      GiftCertificateStatus = "paid"
+	GiftCertificateCompleted GiftCertificateStatus = "completed"
+)
+
 // GiftCertificate is one issued gift-certificate PDF, tracked so the admin
 // panel can list what's been given out and re-download any of them. Number
 // is auto-generated as #DDMMYYNN (creation date + a 2-digit same-day
 // sequence) by GiftCertificateService.Create — never client-supplied.
 // IssuedAt is the date printed on the certificate, admin-picked (defaults to
-// today) and so may differ from the date in Number. Immutable once
-// issued — create and delete only, no update route.
+// today) and so may differ from the date in Number.
 type GiftCertificate struct {
-	ID        int64               `db:"id" json:"id"`
-	Number    string              `db:"number" json:"number"`
-	IssuedAt  time.Time           `db:"issued_at" json:"issuedAt"`
-	Kind      GiftCertificateKind `db:"kind" json:"kind"`
-	Value     string              `db:"value" json:"value"`
-	Recipient string              `db:"recipient" json:"recipient"`
-	CreatedAt time.Time           `db:"created_at" json:"createdAt"`
+	ID        int64                 `db:"id" json:"id"`
+	Number    string                `db:"number" json:"number"`
+	IssuedAt  time.Time             `db:"issued_at" json:"issuedAt"`
+	Kind      GiftCertificateKind   `db:"kind" json:"kind"`
+	Value     string                `db:"value" json:"value"`
+	Recipient string                `db:"recipient" json:"recipient"`
+	Status    GiftCertificateStatus `db:"status" json:"status"`
+	FontScale int                   `db:"font_scale" json:"fontScale"`
+	CreatedAt time.Time             `db:"created_at" json:"createdAt"`
 }
 
 // NotificationEmail is one recipient address for new-lead email
