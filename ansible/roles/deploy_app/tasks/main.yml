@@ -96,7 +96,16 @@
     build: always
     state: present
     remove_orphans: true
+  register: compose_deploy
+  until: compose_deploy is succeeded
+  retries: 3
+  delay: 10
 
 - name: Prune dangling Docker images to save disk space
   community.docker.docker_prune:
     images: true
+  register: image_prune
+  until: image_prune is succeeded
+  retries: 2
+  delay: 10
+  ignore_errors: true
