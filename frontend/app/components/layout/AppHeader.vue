@@ -2,13 +2,17 @@
 // useFocusTrap actually lives in @vueuse/integrations (wraps the `focus-trap`
 // package), not @vueuse/core — the brief named the wrong package; installed
 // the correct one instead of hand-rolling a trap.
+import { useElementBounding } from "@vueuse/core";
 import { useFocusTrap } from "@vueuse/integrations/useFocusTrap";
 import { Menu, X } from "lucide-vue-next";
 import { nextTick, ref, watch } from "vue";
 
 const route = useRoute();
 const isOpen = ref(false);
+const headerRef = ref<HTMLElement | null>(null);
 const panelRef = ref<HTMLElement | null>(null);
+const { bottom: headerBottom } = useElementBounding(headerRef);
+const { text } = await usePageContent();
 
 const { activate, deactivate } = useFocusTrap(panelRef, {
   immediate: false,
@@ -61,14 +65,30 @@ function isActive(to: string) {
 </script>
 
 <template>
-  <header
-    class="sticky top-0 z-40 h-[64px] bg-white/70 backdrop-blur backdrop-saturate-150 lg:h-[88px]"
+  <NuxtLink
+    v-if="text('header_banner_enabled', 'true') === 'true'"
+    to="/masterclasses?category=novogodnie-master-klassy#masterclasses-list"
+    class="relative z-40 shrink-0 break-words px-16 py-8 text-center font-display text-base leading-tight hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4"
+    :style="{
+      backgroundColor: text('header_banner_background', '#743014'),
+      color: text('header_banner_color', '#C9C3AC'),
+    }"
   >
-    <div class="container flex h-full items-center justify-between lg:grid lg:grid-cols-3">
+    {{ text("header_banner_text", "У нас появились новогодние мастер-классы") }}
+    <span aria-hidden="true">→</span>
+  </NuxtLink>
+
+  <header
+    ref="headerRef"
+    class="sticky top-0 z-40 h-[64px] shrink-0 bg-white/70 backdrop-blur backdrop-saturate-150 lg:h-[88px]"
+  >
+    <div
+      class="container flex h-full items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]"
+    >
       <NuxtLink to="/" class="font-display text-h2 text-primary lg:hidden">фловей</NuxtLink>
 
       <nav
-        class="hidden items-center gap-32 lg:flex lg:justify-self-start"
+        class="header-nav hidden items-center lg:flex lg:justify-self-start"
         aria-label="Основная навигация"
       >
         <NuxtLink
@@ -90,7 +110,7 @@ function isActive(to: string) {
       </NuxtLink>
 
       <nav
-        class="hidden items-center gap-4 lg:flex lg:justify-self-end xl:gap-8 2xl:gap-12"
+        class="header-nav hidden items-center lg:flex lg:justify-self-end"
         aria-label="Дополнительная навигация"
       >
         <NuxtLink
@@ -134,7 +154,8 @@ function isActive(to: string) {
     <Transition name="header-fade">
       <div
         v-if="isOpen"
-        class="fixed inset-x-0 bottom-0 top-[64px] z-30 bg-ink/40 lg:hidden"
+        class="fixed inset-x-0 bottom-0 z-30 bg-ink/40 lg:hidden"
+        :style="{ top: `${headerBottom}px` }"
         @click="isOpen = false"
       />
     </Transition>
@@ -147,7 +168,8 @@ function isActive(to: string) {
         role="dialog"
         aria-modal="true"
         aria-label="Меню"
-        class="container fixed inset-x-0 top-[64px] z-30 bg-white py-24 shadow-lg lg:hidden"
+        class="container fixed inset-x-0 z-30 bg-white py-24 shadow-lg lg:hidden"
+        :style="{ top: `${headerBottom}px` }"
         @keydown.esc="isOpen = false"
       >
         <!-- -mx-12 компенсирует px-12 ссылки, чтобы текст выравнивался по
@@ -171,6 +193,11 @@ function isActive(to: string) {
 </template>
 
 <style scoped>
+.header-nav {
+  gap: clamp(24px, 2.5vw, 32px);
+  white-space: nowrap;
+}
+
 .header-fade-enter-active,
 .header-fade-leave-active {
   transition: opacity 0.2s ease;

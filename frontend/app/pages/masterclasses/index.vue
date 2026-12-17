@@ -43,10 +43,23 @@ const { data: siteButtonsData } = siteButtonsAsync;
 // same as before categories existed.
 const categories = computed(() => categoriesData.value ?? []);
 const showTabs = computed(() => categories.value.length > 1);
-const activeCategoryId = ref<number | null>(null);
-watchEffect(() => {
-  if (activeCategoryId.value === null) activeCategoryId.value = categories.value[0]?.id ?? null;
+const route = useRoute();
+const router = useRouter();
+const selectedCategoryId = ref<number | null>(null);
+const activeCategoryId = computed(() => {
+  const linkedCategory = categories.value.find(
+    (category) => category.slug === route.query.category,
+  );
+  return linkedCategory?.id ?? selectedCategoryId.value ?? categories.value[0]?.id ?? null;
 });
+
+function selectCategory(category: MasterclassCategory) {
+  if (route.query.category) {
+    void router.replace({ query: { ...route.query, category: category.slug }, hash: route.hash });
+  } else {
+    selectedCategoryId.value = category.id;
+  }
+}
 // A masterclass with no category (e.g. one left behind by a deleted
 // category) falls back to the first tab, instead of disappearing from
 // every tab.
@@ -150,7 +163,7 @@ const features = computed(
                 ? 'border-primary bg-primary text-white'
                 : 'border-ink bg-white text-ink'
             "
-            @click="activeCategoryId = category.id"
+            @click="selectCategory(category)"
           >
             {{ category.name }}
           </button>

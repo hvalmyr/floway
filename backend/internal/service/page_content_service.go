@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -24,13 +25,13 @@ var numericPageContentBounds = map[string][2]int{
 
 // booleanPageContentKeys lists the page_content keys stored as type
 // 'boolean' — enforced the same ad-hoc, per-key way as
-// numericPageContentBounds above rather than a generic type-driven
-// validator, since site_tree_enabled (migration 00062) is the only one so
-// far. A garbage value would otherwise silently read as "false" via the
-// frontend's `=== "true"` check instead of failing the save outright.
+// numericPageContentBounds above rather than a generic type-driven validator.
 var booleanPageContentKeys = map[string]bool{
-	"site_tree_enabled": true,
+	"site_tree_enabled":     true,
+	"header_banner_enabled": true,
 }
+
+var pageContentHexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 type PageContentRepository interface {
 	List(ctx context.Context) ([]model.PageContent, error)
@@ -77,12 +78,25 @@ func (s *PageContentService) Update(ctx context.Context, key, value string) (mod
 	}
 
 	if booleanPageContentKeys[key] {
-		trimmed := strings.TrimSpace(value)
-		if trimmed != "true" && trimmed != "false" {
+		value = strings.TrimSpace(value)
+		if value != "true" && value != "false" {
 			return model.PageContent{}, errors.Join(
 				ErrValidation,
 				fmt.Errorf("%s must be either \"true\" or \"false\"", key),
 			)
+		}
+	}
+
+	switch key {
+	case "header_banner_background", "header_banner_color":
+		value = strings.TrimSpace(value)
+		if !pageContentHexColor.MatchString(value) {
+			return model.PageContent{}, errors.Join(ErrValidation, fmt.Errorf("%s must be a #RRGGBB color", key))
+		}
+	case "header_banner_text":
+		value = strings.TrimSpace(value)
+		if value == "" {
+			return model.PageContent{}, errors.Join(ErrValidation, errors.New("header banner text is required"))
 		}
 	}
 

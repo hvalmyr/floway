@@ -182,6 +182,31 @@ func TestPageContentService_Update_Boolean(t *testing.T) {
 	})
 }
 
+func TestPageContentService_Update_HeaderBanner(t *testing.T) {
+	for _, tt := range []struct {
+		key, value, invalid string
+	}{
+		{"header_banner_enabled", "false", "hidden"},
+		{"header_banner_text", "Новые мастер-классы", " "},
+		{"header_banner_background", "#743014", "red"},
+		{"header_banner_color", "#C9C3AC", "#12"},
+	} {
+		t.Run(tt.key, func(t *testing.T) {
+			repo := newFakePageContentRepository()
+			repo.items[tt.key] = model.PageContent{Key: tt.key}
+			svc := service.NewPageContentService(repo, &fakeImageStorage{})
+
+			updated, err := svc.Update(context.Background(), tt.key, tt.value)
+			require.NoError(t, err)
+			assert.Equal(t, tt.value, updated.Value)
+
+			_, err = svc.Update(context.Background(), tt.key, tt.invalid)
+			require.ErrorIs(t, err, service.ErrValidation)
+			assert.Equal(t, tt.value, repo.items[tt.key].Value)
+		})
+	}
+}
+
 func TestPageContentService_Update_ImageCleanup(t *testing.T) {
 	t.Run("deletes the old object when an image value is replaced", func(t *testing.T) {
 		repo := newFakePageContentRepository()

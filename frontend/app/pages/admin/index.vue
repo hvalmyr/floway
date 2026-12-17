@@ -19,6 +19,7 @@ const editingGroups: EditingGroup[] = [
   {
     title: "Компоненты",
     links: [
+      { to: "/admin/page-content/header-banner", label: "Плашка над шапкой" },
       { to: "/admin/faq", label: "FAQ" },
       { to: "/admin/features", label: "Преимущества" },
       { to: "/admin/page-content/hero", label: "Hero-блок" },
