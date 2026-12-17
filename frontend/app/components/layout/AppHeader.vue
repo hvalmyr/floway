@@ -68,14 +68,14 @@ function isActive(to: string) {
   <NuxtLink
     v-if="text('header_banner_enabled', 'true') === 'true'"
     to="/masterclasses?category=novogodnie-master-klassy#masterclasses-list"
-    class="relative z-40 shrink-0 break-words px-16 py-8 text-center font-display text-base leading-tight hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4"
+    class="relative z-40 flex min-h-48 shrink-0 flex-wrap items-center justify-center gap-8 break-words px-16 py-12 text-center font-display text-h4 leading-tight hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4"
     :style="{
       backgroundColor: text('header_banner_background', '#743014'),
       color: text('header_banner_color', '#C9C3AC'),
     }"
   >
     {{ text("header_banner_text", "У нас появились новогодние мастер-классы") }}
-    <span aria-hidden="true">→</span>
+    <span aria-hidden="true" class="shrink-0">→</span>
   </NuxtLink>
 
   <header
