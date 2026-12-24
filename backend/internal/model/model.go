@@ -480,6 +480,7 @@ type GiftCertificate struct {
 	Recipient string                `db:"recipient" json:"recipient"`
 	Status    GiftCertificateStatus `db:"status" json:"status"`
 	FontScale int                   `db:"font_scale" json:"fontScale"`
+	Layout    GiftCertificateLayout `db:"layout" json:"layout"`
 	CreatedAt time.Time             `db:"created_at" json:"createdAt"`
 }
 

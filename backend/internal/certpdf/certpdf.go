@@ -151,6 +151,9 @@ func fontMetrics(pdf *fpdf.Fpdf, family string, size float64) (ascent, descent f
 // 2026") — formatting the month name is calendar/locale logic that belongs
 // to the caller, not this rendering package.
 func Render(cert model.GiftCertificate, dateLabel string, preview bool) ([]byte, error) {
+	if cert.Layout.Version == 1 {
+		return renderEditor(cert, dateLabel, preview)
+	}
 	scale := 1.0
 	if cert.FontScale > 0 {
 		scale = float64(cert.FontScale) / 100

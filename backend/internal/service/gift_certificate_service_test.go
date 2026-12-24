@@ -49,6 +49,17 @@ func (f *fakeGiftCertificateRepository) Create(ctx context.Context, item model.G
 	return item, nil
 }
 
+func (f *fakeGiftCertificateRepository) Update(ctx context.Context, id int64, input model.GiftCertificate) (model.GiftCertificate, error) {
+	for i, item := range f.items {
+		if item.ID == id {
+			input.ID, input.Number, input.CreatedAt = item.ID, item.Number, item.CreatedAt
+			f.items[i] = input
+			return input, nil
+		}
+	}
+	return model.GiftCertificate{}, errors.New("not found")
+}
+
 func (f *fakeGiftCertificateRepository) UpdateSettings(ctx context.Context, id int64, status model.GiftCertificateStatus, fontScale int) (model.GiftCertificate, error) {
 	for i, item := range f.items {
 		if item.ID == id {
@@ -227,4 +238,44 @@ func TestGiftCertificateService_Delete(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorIs(t, err, service.ErrValidation)
 	})
+}
+
+func TestGiftCertificateService_Update(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeGiftCertificateRepository()
+	svc := service.NewGiftCertificateService(repo)
+	first, err := svc.Create(ctx, model.GiftCertificate{
+		Kind:      model.GiftCertificateKindAmount,
+		Value:     "5000 рублей",
+		Recipient: "Анне",
+	})
+	require.NoError(t, err)
+	layout := model.DefaultGiftCertificateLayout()
+	layout.Recipient.Scale = 75
+	updated, err := svc.Update(ctx, first.ID, model.GiftCertificate{
+		Kind:      model.GiftCertificateKindCourse,
+		Value:     "Основы флористики",
+		Recipient: "Марии",
+		Status:    model.GiftCertificatePaid,
+		IssuedAt:  first.IssuedAt.AddDate(0, 0, 1),
+		Layout:    layout,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, first.Number, updated.Number)
+	assert.Equal(t, first.ID, updated.ID)
+	assert.Equal(t, "Марии", updated.Recipient)
+	assert.Equal(t, layout, updated.Layout)
+	assert.Equal(t, model.GiftCertificatePaid, updated.Status)
+	assert.Equal(t, first.IssuedAt.AddDate(0, 0, 1), updated.IssuedAt)
+	assert.Len(t, repo.items, 1)
+
+	layout.Recipient.X = 1001
+	_, err = svc.Update(ctx, first.ID, model.GiftCertificate{
+		Kind:      updated.Kind,
+		Value:     updated.Value,
+		Recipient: updated.Recipient,
+		Layout:    layout,
+	})
+	assert.ErrorIs(t, err, service.ErrValidation)
+	assert.Equal(t, updated, repo.items[0])
 }

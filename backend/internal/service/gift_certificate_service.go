@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"floway-backend/internal/certpdf"
 	"floway-backend/internal/model"
 )
 
@@ -14,6 +16,7 @@ type GiftCertificateRepository interface {
 	List(ctx context.Context) ([]model.GiftCertificate, error)
 	Get(ctx context.Context, id int64) (model.GiftCertificate, error)
 	Create(ctx context.Context, item model.GiftCertificate) (model.GiftCertificate, error)
+	Update(ctx context.Context, id int64, item model.GiftCertificate) (model.GiftCertificate, error)
 	UpdateSettings(ctx context.Context, id int64, status model.GiftCertificateStatus, fontScale int) (model.GiftCertificate, error)
 	Delete(ctx context.Context, id int64) error
 	CountIssuedOn(ctx context.Context, datePrefix string) (int, error)
@@ -100,6 +103,12 @@ func prepareGiftCertificate(item model.GiftCertificate, now time.Time) (model.Gi
 		return model.GiftCertificate{}, err
 	}
 
+	if !item.Layout.Valid() {
+		return model.GiftCertificate{}, errors.Join(ErrValidation, errors.New("invalid certificate layout"))
+	}
+	if utf8.RuneCountInString(item.Recipient) > 200 || utf8.RuneCountInString(item.Value) > 300 {
+		return model.GiftCertificate{}, errors.Join(ErrValidation, errors.New("certificate text is too long"))
+	}
 	if !validGiftCertificateKinds[item.Kind] {
 		return model.GiftCertificate{}, errors.Join(ErrValidation, errors.New("invalid kind"))
 	}
@@ -121,7 +130,41 @@ func prepareGiftCertificate(item model.GiftCertificate, now time.Time) (model.Gi
 		item.IssuedAt = issued
 	}
 
+	if item.Kind == model.GiftCertificateKindAnyMasterclass {
+		item.Value = ""
+	}
+	if item.Layout.Version == 1 {
+		layout, err := certpdf.BuildEditorLayout(item, certpdf.FormatDate(item.IssuedAt))
+		if err != nil {
+			return model.GiftCertificate{}, err
+		}
+		if layout.Overflow {
+			return model.GiftCertificate{}, errors.Join(ErrValidation, errors.New("certificate text does not fit"))
+		}
+	}
 	return item, nil
+}
+
+// Update retains the original number and creation timestamp. Existing dates
+// may remain unchanged even after falling outside the issuance date window.
+func (s *GiftCertificateService) Update(ctx context.Context, id int64, input model.GiftCertificate) (model.GiftCertificate, error) {
+	old, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return model.GiftCertificate{}, err
+	}
+	if input.IssuedAt.IsZero() {
+		input.IssuedAt = old.IssuedAt
+	}
+	now := time.Now()
+	if input.IssuedAt.Format(time.DateOnly) == old.IssuedAt.Format(time.DateOnly) {
+		now = old.IssuedAt
+	}
+	input.Number = old.Number
+	input, err = prepareGiftCertificate(input, now)
+	if err != nil {
+		return model.GiftCertificate{}, err
+	}
+	return s.repo.Update(ctx, id, input)
 }
 
 func validateGiftCertificateSettings(status model.GiftCertificateStatus, fontScale int) error {
