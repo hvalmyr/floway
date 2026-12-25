@@ -103,11 +103,7 @@ function fontName(font: string) {
         @lostpointercapture="end"
       >
         <rect :width="spec.width" :height="spec.height" fill="#82B1CC" />
-        <image
-          href="/certificate/background.png"
-          :width="spec.width"
-          :height="spec.height"
-        />
+        <image href="/certificate/background.png" :width="spec.width" :height="spec.height" />
         <text
           v-for="(line, i) in spec.fixed"
           :key="i"

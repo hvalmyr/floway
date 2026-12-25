@@ -70,17 +70,20 @@ const request = computed(() => ({
 const key = computed(() => JSON.stringify(request.value));
 const local = computed(() => previewLayout(props.spec, draft.value, props.certificate?.number ?? ""));
 const preview = computed(() =>
-  exact.value && exactKey.value === key.value && draft.value.recipient.trim() &&
+  exact.value &&
+  exactKey.value === key.value &&
+  draft.value.recipient.trim() &&
   (draft.value.kind === "any_masterclass" || draft.value.value.trim())
     ? exact.value
     : local.value,
 );
 const active = computed(() => draft.value.layout[selected.value]);
-const valid = computed(() =>
-  Boolean(draft.value.recipient.trim()) &&
-  (draft.value.kind === "any_masterclass" || Boolean(draft.value.value.trim())) &&
-  Boolean(draft.value.issuedAt) &&
-  !preview.value.overflow,
+const valid = computed(
+  () =>
+    Boolean(draft.value.recipient.trim()) &&
+    (draft.value.kind === "any_masterclass" || Boolean(draft.value.value.trim())) &&
+    Boolean(draft.value.issuedAt) &&
+    !preview.value.overflow,
 );
 const dirty = computed(() => JSON.stringify(draft.value) !== JSON.stringify(props.initial));
 const minDate = computed(() => {
@@ -271,10 +274,20 @@ function onKeyboard(event: KeyboardEvent) {
     <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
       <div class="min-w-0 self-start lg:sticky lg:top-4">
         <div class="mb-2 flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" class="rounded border px-3 py-2" :disabled="!history.length" @click="undo">
+          <button
+            type="button"
+            class="rounded border px-3 py-2"
+            :disabled="!history.length"
+            @click="undo"
+          >
             ↶ Отмена
           </button>
-          <button type="button" class="rounded border px-3 py-2" :disabled="!future.length" @click="redo">
+          <button
+            type="button"
+            class="rounded border px-3 py-2"
+            :disabled="!future.length"
+            @click="redo"
+          >
             ↷ Повтор
           </button>
           <label class="ml-auto flex items-center gap-2">
@@ -372,7 +385,9 @@ function onKeyboard(event: KeyboardEvent) {
               <select
                 :value="draft.status"
                 class="mt-1 block w-full rounded border p-2"
-                @change="change('status', ($event.target as HTMLSelectElement).value as CertificateStatus)"
+                @change="
+                  change('status', ($event.target as HTMLSelectElement).value as CertificateStatus)
+                "
               >
                 <option v-for="option in statuses" :key="option.value" :value="option.value">
                   {{ option.label }}
@@ -397,7 +412,11 @@ function onKeyboard(event: KeyboardEvent) {
             </div>
             <label class="block text-sm font-medium">Размер: {{ blockLabels[selected] }}</label>
             <div class="flex items-center gap-3">
-              <button type="button" class="h-11 w-11 rounded border text-xl" @click="scale(active.scale - 5)">
+              <button
+                type="button"
+                class="h-11 w-11 rounded border text-xl"
+                @click="scale(active.scale - 5)"
+              >
                 −
               </button>
               <input
@@ -414,7 +433,11 @@ function onKeyboard(event: KeyboardEvent) {
                 @change="endGesture"
                 @input="scale(Number(($event.target as HTMLInputElement).value))"
               />
-              <button type="button" class="h-11 w-11 rounded border text-xl" @click="scale(active.scale + 5)">
+              <button
+                type="button"
+                class="h-11 w-11 rounded border text-xl"
+                @click="scale(active.scale + 5)"
+              >
                 +
               </button>
             </div>
@@ -451,7 +474,13 @@ function onKeyboard(event: KeyboardEvent) {
             :disabled="saving || !valid || checking"
             class="rounded bg-[var(--color-primary)] px-4 py-3 text-white disabled:opacity-50"
           >
-            {{ saving ? "Сохранение…" : certificate ? "Сохранить и скачать PDF" : "Выпустить и скачать PDF" }}
+            {{
+              saving
+                ? "Сохранение…"
+                : certificate
+                  ? "Сохранить и скачать PDF"
+                  : "Выпустить и скачать PDF"
+            }}
           </button>
           <button
             type="button"
@@ -461,7 +490,12 @@ function onKeyboard(event: KeyboardEvent) {
           >
             {{ certificate ? "Сохранить" : "Выпустить" }}
           </button>
-          <button type="button" :disabled="saving" class="rounded border px-4 py-3" @click="saveDraft">
+          <button
+            type="button"
+            :disabled="saving"
+            class="rounded border px-4 py-3"
+            @click="saveDraft"
+          >
             Сохранить черновик
           </button>
         </div>

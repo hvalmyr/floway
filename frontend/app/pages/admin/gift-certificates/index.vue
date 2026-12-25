@@ -180,7 +180,12 @@ async function onDelete(id: number) {
           </button>
           <a :href="pdfUrl(item.id)" target="_blank" rel="noopener" class="underline">PDF</a>
           <a :href="pdfUrl(item.id, true)" target="_blank" rel="noopener" class="underline">Превью</a>
-          <button type="button" class="ml-auto text-red-600" :disabled="saving" @click="onDelete(item.id)">
+          <button
+            type="button"
+            class="ml-auto text-red-600"
+            :disabled="saving"
+            @click="onDelete(item.id)"
+          >
             Удалить
           </button>
         </div>

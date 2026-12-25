@@ -48,7 +48,7 @@ type giftCertificateRequest struct {
 	IssuedAt  string                      `json:"issuedAt"`
 	Status    model.GiftCertificateStatus `json:"status"`
 	FontScale int                         `json:"fontScale"`
-	Layout    model.GiftCertificateLayout  `json:"layout"`
+	Layout    model.GiftCertificateLayout `json:"layout"`
 	Number    string                      `json:"number"`
 }
 

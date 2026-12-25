@@ -66,12 +66,12 @@ type EditorFont struct {
 }
 
 type EditorSpec struct {
-	Width   float64                    `json:"width"`
-	Height  float64                    `json:"height"`
-	Fixed   []EditorLine               `json:"fixed"`
-	Regions map[string]EditorRegion    `json:"regions"`
-	Fonts   map[string]EditorFont      `json:"fonts"`
-	QR      []EditorQR                 `json:"qr"`
+	Width   float64                     `json:"width"`
+	Height  float64                     `json:"height"`
+	Fixed   []EditorLine                `json:"fixed"`
+	Regions map[string]EditorRegion     `json:"regions"`
+	Fonts   map[string]EditorFont       `json:"fonts"`
+	QR      []EditorQR                  `json:"qr"`
 	Default model.GiftCertificateLayout `json:"default"`
 }
 

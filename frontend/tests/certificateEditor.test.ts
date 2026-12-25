@@ -29,7 +29,13 @@ describe("certificate editor", () => {
   });
 
   it("fits text within its region", () => {
-    const block = fitBlock("recipient", "абвгд ".repeat(10), region, defaultLayout().recipient, font);
+    const block = fitBlock(
+      "recipient",
+      "абвгд ".repeat(10),
+      region,
+      defaultLayout().recipient,
+      font,
+    );
     expect(block.overflow).toBe(false);
     expect(block.w).toBeLessThanOrEqual(region.w);
     expect(block.h).toBeLessThanOrEqual(region.h);
