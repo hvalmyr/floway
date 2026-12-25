@@ -68,7 +68,9 @@ const request = computed(() => ({
   recipient: draft.value.recipient.trim(),
 }));
 const key = computed(() => JSON.stringify(request.value));
-const local = computed(() => previewLayout(props.spec, draft.value, props.certificate?.number ?? ""));
+const local = computed(() =>
+  previewLayout(props.spec, draft.value, props.certificate?.number ?? ""),
+);
 const preview = computed(() =>
   exact.value &&
   exactKey.value === key.value &&
@@ -186,7 +188,9 @@ function restoreDraft() {
 function selectBlock(key: BlockKey, focus = false) {
   selected.value = key;
   if (focus) {
-    void nextTick(() => field.value?.querySelector<HTMLElement>("input, textarea, select")?.focus());
+    void nextTick(() =>
+      field.value?.querySelector<HTMLElement>("input, textarea, select")?.focus(),
+    );
   }
 }
 
@@ -245,7 +249,8 @@ async function submit(download: boolean) {
 }
 
 function onKeyboard(event: KeyboardEvent) {
-  if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select")) return;
+  if (event.target instanceof HTMLElement && event.target.matches("input, textarea, select"))
+    return;
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
     event.preventDefault();
     if (event.shiftKey) redo();
@@ -312,8 +317,8 @@ function onKeyboard(event: KeyboardEvent) {
           @gesture-end="endGesture"
         />
         <p class="mt-2 text-xs text-gray-600">
-          Нажмите на текст, чтобы выбрать его. Перемещайте блок внутри пунктирной области;
-          потяните синий угол для изменения размера. Увеличение вида не влияет на PDF.
+          Нажмите на текст, чтобы выбрать его. Перемещайте блок внутри пунктирной области; потяните
+          синий угол для изменения размера. Увеличение вида не влияет на PDF.
         </p>
         <p v-if="preview.overflow" role="alert" class="mt-2 text-sm text-red-700">
           Текст не помещается. Сократите его или измените переносы.
@@ -347,7 +352,9 @@ function onKeyboard(event: KeyboardEvent) {
               :value="draft.kind"
               class="mt-1 block w-full rounded border p-2"
               @focus="selected = 'kind'"
-              @change="change('kind', ($event.target as HTMLSelectElement).value as CertificateKind)"
+              @change="
+                change('kind', ($event.target as HTMLSelectElement).value as CertificateKind)
+              "
             >
               <option v-for="option in kindOptions" :key="option.value" :value="option.value">
                 {{ option.label }}

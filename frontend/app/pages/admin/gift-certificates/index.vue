@@ -133,8 +133,8 @@ async function onDelete(id: number) {
       </button>
     </div>
     <p class="mt-2 text-sm text-gray-600">
-      Настройте сертификат визуально. Номер присваивается при выпуске; предварительный просмотр
-      не создаёт запись.
+      Настройте сертификат визуально. Номер присваивается при выпуске; предварительный просмотр не
+      создаёт запись.
     </p>
     <p v-if="message" class="mt-3 text-sm text-green-700" role="status">{{ message }}</p>
     <p v-if="pageError" class="mt-3 text-sm text-red-700" role="alert">{{ pageError }}</p>
@@ -179,7 +179,9 @@ async function onDelete(id: number) {
             Редактировать
           </button>
           <a :href="pdfUrl(item.id)" target="_blank" rel="noopener" class="underline">PDF</a>
-          <a :href="pdfUrl(item.id, true)" target="_blank" rel="noopener" class="underline">Превью</a>
+          <a :href="pdfUrl(item.id, true)" target="_blank" rel="noopener" class="underline"
+            >Превью</a
+          >
           <button
             type="button"
             class="ml-auto text-red-600"
