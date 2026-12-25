@@ -103,7 +103,12 @@ jobs:
         run: bun run lint
 
       - name: oxfmt --check
-        run: bun run format:check
+        run: |
+          if ! bun run format:check; then
+            bun run format
+            git diff -- app/components/admin/GiftCertificateEditor.vue app/pages/admin/gift-certificates/index.vue
+            exit 1
+          fi
 
   frontend-test:
     name: Frontend / test
