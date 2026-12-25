@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 
@@ -31,6 +32,8 @@ func (h *giftCertificateHandler) routes(r chi.Router) {
 	r.Get("/", h.list)
 	r.Post("/", h.create)
 	r.Post("/preview", h.preview)
+	r.Get("/editor-spec", h.editorSpec)
+	r.Post("/editor-layout", h.editorLayout)
 	r.Put("/{id}", h.updateSettings)
 	r.Delete("/{id}", h.delete)
 	r.Get("/{id}/pdf", h.pdf)
@@ -45,6 +48,8 @@ type giftCertificateRequest struct {
 	IssuedAt  string                      `json:"issuedAt"`
 	Status    model.GiftCertificateStatus `json:"status"`
 	FontScale int                         `json:"fontScale"`
+	Layout    model.GiftCertificateLayout `json:"layout"`
+	Number    string                      `json:"number"`
 }
 
 func (h *giftCertificateHandler) list(w http.ResponseWriter, r *http.Request) {
@@ -62,6 +67,10 @@ func decodeGiftCertificate(r *http.Request) (model.GiftCertificate, error) {
 		return model.GiftCertificate{}, err
 	}
 
+	return req.certificate()
+}
+
+func (req giftCertificateRequest) certificate() (model.GiftCertificate, error) {
 	var issuedAt time.Time
 	if req.IssuedAt != "" {
 		parsed, err := time.Parse(time.DateOnly, req.IssuedAt)
@@ -78,6 +87,7 @@ func decodeGiftCertificate(r *http.Request) (model.GiftCertificate, error) {
 		IssuedAt:  issuedAt,
 		Status:    req.Status,
 		FontScale: req.FontScale,
+		Layout:    req.Layout,
 	}, nil
 }
 
@@ -115,20 +125,73 @@ func (h *giftCertificateHandler) updateSettings(w http.ResponseWriter, r *http.R
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	var req struct {
-		Status    model.GiftCertificateStatus `json:"status"`
-		FontScale int                         `json:"fontScale"`
-	}
+	var req giftCertificateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	item, err := h.svc.UpdateSettings(r.Context(), id, req.Status, req.FontScale)
+	var item model.GiftCertificate
+	if req.Kind == "" {
+		// Keep the original status-only API compatible with older clients.
+		item, err = h.svc.UpdateSettings(r.Context(), id, req.Status, req.FontScale)
+	} else {
+		var input model.GiftCertificate
+		input, err = req.certificate()
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		item, err = h.svc.Update(r.Context(), id, input)
+	}
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, item)
+}
+
+func (h *giftCertificateHandler) editorSpec(w http.ResponseWriter, r *http.Request) {
+	spec, err := certpdf.GetEditorSpec()
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, spec)
+}
+
+// editorLayout accepts incomplete draft text, but does not allocate a number
+// or modify any certificate. Create and Update still validate actual input.
+func (h *giftCertificateHandler) editorLayout(w http.ResponseWriter, r *http.Request) {
+	var req giftCertificateRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	cert, err := req.certificate()
+	if err != nil || cert.Layout.Version != 1 || !cert.Layout.Valid() ||
+		utf8.RuneCountInString(cert.Recipient) > 200 || utf8.RuneCountInString(cert.Value) > 300 ||
+		utf8.RuneCountInString(req.Number) > 32 {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid editor input"))
+		return
+	}
+	switch cert.Kind {
+	case model.GiftCertificateKindAmount, model.GiftCertificateKindCourse, model.GiftCertificateKindMasterclass, model.GiftCertificateKindAnyMasterclass:
+	default:
+		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid certificate kind"))
+		return
+	}
+	if cert.IssuedAt.IsZero() {
+		cert.IssuedAt = time.Now()
+	}
+	cert.Number = req.Number // display only; never used by Create or Update
+	layout, err := certpdf.BuildEditorLayout(cert, certpdf.FormatDate(cert.IssuedAt))
+	if err != nil {
+		writeInternalError(w, r, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, layout)
 }
 
 func (h *giftCertificateHandler) delete(w http.ResponseWriter, r *http.Request) {
